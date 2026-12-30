@@ -62,7 +62,7 @@ jobs:
           rm -rf ../out-launcher stage && mkdir -p ../out-launcher stage
           cp target/release/horizon-launcher.exe ../out-launcher/nshorizon-launcher-setup.exe
           cp target/release/horizon-launcher.exe stage/horizon-launcher.exe
-          (cd stage && 7z a -tzip ../out-launcher/nshorizon-launcher-windows-x64.zip horizon-launcher.exe > /dev/null)
+          (cd stage && 7z a -tzip ../../out-launcher/nshorizon-launcher-windows-x64.zip horizon-launcher.exe > /dev/null)
           ls -lh ../out-launcher
       - uses: actions/upload-artifact@v4
         with:
