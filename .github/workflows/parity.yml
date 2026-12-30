@@ -34,6 +34,7 @@ env:
 
 jobs:
   parity:
+    if: github.repository == 'horizon-rust/horizon'
     runs-on: ${{ inputs.full && fromJSON('["self-hosted", "horizon-game", "playhorizon"]') || fromJSON('["self-hosted", "horizon-game"]') }}
     # A change to core crates reruns ~350 harnesses: ~60-90 min on the Mac mini; on playhorizon (4 of its 8 vCPUs, 4
     # harnesses at a time) up to a few hours, and any pull request's job may land there. 180 min cut one off on the

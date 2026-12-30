@@ -25,7 +25,7 @@ pub const OFFICIAL_SERVER_STATUS: &str = "play.playhorizon.dev:24454";
 
 /// Horizon's website, where the launcher is downloaded: the game started without its prepared
 /// files sends the player there.
-pub const WEBSITE: &str = "https://playhorizon.dev";
+pub const WEBSITE: &str = "https://github.com/naborajs/Nshorizon";
 
 /// The launcher's download page, named when the game refuses a folder the launcher never
 /// registered (a launcher too old to register it).
@@ -50,12 +50,12 @@ pub const MICROSOFT_FAMILY: &str = "https://account.microsoft.com/family";
 /// The GitHub repository whose main branch is trusted for prebuilt native-mod base commits.
 pub const HORIZON_GITHUB_REPO: &str = "horizon-rust/horizon";
 
-/// Horizon's license and issue tracker, offered by the official build's Mods screen.
-pub const LICENSE: &str = "https://github.com/horizon-rust/horizon/blob/main/LICENSE";
-pub const ISSUES: &str = "https://github.com/horizon-rust/horizon/issues";
+/// Nshorizon's license and issue tracker, offered by the official build's Mods screen.
+pub const LICENSE: &str = "https://github.com/naborajs/Nshorizon/blob/main/LICENSE";
+pub const ISSUES: &str = "https://github.com/naborajs/Nshorizon/issues";
 /// The launcher's README, linked from its settings.
 pub const LAUNCHER_README: &str =
-    "https://github.com/horizon-rust/horizon/blob/main/launcher/README.md";
+    "https://github.com/naborajs/Nshorizon/blob/main/README.md";
 
 /// This repository under its pre-GitHub host, with the separator GitLab puts after the
 /// project (`/-/blob/...`): the signed release list still carries `links.docs` in this
@@ -118,7 +118,7 @@ pub const HOSTING_PARTNER: &str = "https://my.sculkhosting.com/ref/horizon";
 pub const SHOP: &str = "https://playhorizon.dev/shop";
 
 /// The official launcher installer's product home.
-pub const LAUNCHER_ABOUT: &str = "https://playhorizon.dev";
+pub const LAUNCHER_ABOUT: &str = "https://github.com/naborajs/Nshorizon";
 
 /// Cargo's canonical source identity for the crates.io registry.
 pub const CARGO_CRATES_IO_SOURCE: &str = "registry+https://github.com/rust-lang/crates.io-index";

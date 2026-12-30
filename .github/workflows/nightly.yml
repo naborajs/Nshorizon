@@ -28,6 +28,7 @@ env:
 
 jobs:
   audit:
+    if: github.repository == 'horizon-rust/horizon'
     # Keep comparisons on the same platform when a suitable runner is available.
     runs-on: [self-hosted, horizon-game, macOS]
     timeout-minutes: 240  # every harness (~80 min) plus lan_integration (~40 min an attempt under load, retried)

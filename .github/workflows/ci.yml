@@ -87,6 +87,7 @@ jobs:
   # scripts it runs are checked out: `git grep` of a revision (the mod API's search of file contents) reads the whole
   # tree whatever the sparse checkout leaves out, and fetches the blobs it needs.
   verify-scope:
+    if: github.repository == 'horizon-rust/horizon'
     name: verify (which parts run)
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 10
@@ -176,6 +177,7 @@ jobs:
             echo "$name=$value" | tee -a "$GITHUB_OUTPUT"
           done
   verify-tree:
+    if: github.repository == 'horizon-rust/horizon'
     name: verify (tree and Python tests)
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 30
@@ -316,7 +318,7 @@ jobs:
   verify-lint:
     name: verify (format and lint)
     needs: verify-scope
-    if: needs.verify-scope.outputs.rust != 'false' && (github.event_name != 'merge_group' || vars.QUEUE_LINT != 'off')
+    if: github.repository == 'horizon-rust/horizon' && (needs.verify-scope.outputs.rust != 'false' && (github.event_name != 'merge_group' || vars.QUEUE_LINT != 'off'))
     # Pass verify-scope's decision through so native-clippy can wait on this job's answer without re-running it.
     outputs:
       rust: ${{ needs.verify-scope.outputs.rust }}
@@ -365,7 +367,7 @@ jobs:
   native-clippy:
     name: native clippy (${{ matrix.os }})
     needs: verify-scope
-    if: github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
@@ -425,7 +427,7 @@ jobs:
   verify-server:
     name: verify (server build lint)
     needs: verify-scope
-    if: github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false')
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 45
     steps:
@@ -461,7 +463,7 @@ jobs:
   verify-launcher:
     name: verify (launcher)
     needs: verify-scope
-    if: needs.verify-scope.outputs.launcher != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (needs.verify-scope.outputs.launcher != 'false')
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 45
     steps:
@@ -530,7 +532,7 @@ jobs:
     outputs:
       wgpu_hal: ${{ steps.wgpu_hal.outcome }}
     needs: verify-scope
-    if: github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false')
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-16vcpu-ubuntu-2404' }}
     timeout-minutes: 45
     steps: &workspace-tests
@@ -666,7 +668,7 @@ jobs:
   # Every queue entry needs the workspace. Its launcher decision is independent.
   verify-queue-test:
     name: verify (queued Rust tests)
-    if: github.event_name == 'merge_group'
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name == 'merge_group')
     env:
       HORIZON_SKIP_DAILY_TESTS: "1"
       WGPU_HAL_ANSWER: "false"
@@ -693,7 +695,7 @@ jobs:
   verify-mod-api:
     name: verify (mod API)
     needs: verify-scope
-    if: needs.verify-scope.outputs.mod_api != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (needs.verify-scope.outputs.mod_api != 'false')
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 45
     steps:
@@ -830,7 +832,7 @@ jobs:
   verify-extension-pair:
     name: verify (native and wasm mods)
     needs: verify-scope
-    if: github.event_name != 'merge_group' && needs.verify-scope.outputs.extension_pair != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name != 'merge_group' && needs.verify-scope.outputs.extension_pair != 'false')
     runs-on: ${{ vars.SELF_HOSTED_CI == 'all' && fromJSON('["self-hosted", "linux", "horizon-checks"]') || 'blacksmith-8vcpu-ubuntu-2404' }}
     timeout-minutes: 45
     steps:
@@ -874,7 +876,7 @@ jobs:
   verify-windows-wasm-cache:
     name: verify (Windows Wasm cache, ${{ matrix.leg }})
     needs: verify-scope
-    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.verify-scope.outputs.windows_wasm_cache != 'false'
+    if: github.repository == 'horizon-rust/horizon' && ((github.event_name == 'pull_request' || github.event_name == 'push') && needs.verify-scope.outputs.windows_wasm_cache != 'false')
     runs-on: blacksmith-8vcpu-windows-2025
     timeout-minutes: 30
     permissions:
@@ -924,7 +926,7 @@ jobs:
   verify-linux-arm64:
     name: verify (Linux ARM64 check)
     needs: verify-scope
-    if: github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false'
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name != 'merge_group' && needs.verify-scope.outputs.rust != 'false')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     permissions:
@@ -958,14 +960,14 @@ jobs:
     name: verify (Android ARM64 check)
     needs: verify-scope
     if: >-
-      (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') &&
-      needs.verify-scope.outputs.android != 'false'
+      github.repository == 'horizon-rust/horizon' &&
+      ((github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.verify-scope.outputs.android != 'false')
     permissions:
       contents: read
     uses: ./.github/workflows/android-arm64.yml
   verify:
     needs: [verify-scope, verify-tree, verify-lint, verify-server, verify-launcher, verify-test, verify-queue-test, verify-mod-api, verify-extension-pair, verify-windows-wasm-cache, verify-linux-arm64, verify-android, native-clippy]
-    if: always()
+    if: github.repository == 'horizon-rust/horizon' && (always())
     # PRs only run a short Bash verdict. Keep the queue on the full image
     # for the delegated-merge checkout, Python verification and Git history.
     runs-on: ${{ github.event_name == 'pull_request' && vars.VERIFY_BLACKSMITH != 'true' && 'ubuntu-slim' || 'blacksmith-2vcpu-ubuntu-2404' }}
@@ -1061,7 +1063,7 @@ jobs:
   # 90-minute job. The Nightly and launcher releases build and check these binaries on every run.
   windows-arm64:
     name: Windows ARM64 game and launcher
-    if: github.event_name == 'workflow_dispatch' && inputs.arm64
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name == 'workflow_dispatch' && inputs.arm64)
     runs-on: windows-11-vs2026-arm
     timeout-minutes: 90
     env:
@@ -1158,7 +1160,7 @@ jobs:
   # cache, read or saved: it builds from scratch (~48 min). Then the Wasm cache tests and the launcher's tests.
   windows-x64:
     name: Windows x64 game and launcher tests
-    if: github.event_name == 'workflow_dispatch' && inputs.windows
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name == 'workflow_dispatch' && inputs.windows)
     runs-on: windows-latest
     # No Rust cache: 85 to over 90 minutes on 2026-12-23, most of it the game's build.
     timeout-minutes: 150
@@ -1227,7 +1229,7 @@ jobs:
   # parity-main does once a night (docs/release-flow.md#parity-on-main). A pull request still runs them itself when it changes
   # a harness, an oracle, a probe or the runner, or carries the run-parity label (run-parity.yml, when it is added).
   parity-scope:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     # A git diff of this repository's own branch: one of our small runners (horizon-light, docs/ci-runners.md).
     runs-on: ${{ vars.SELF_HOSTED_CI != 'off' && fromJSON('["self-hosted", "linux", "horizon-light"]') || 'blacksmith-2vcpu-ubuntu-2404' }}
     outputs:
@@ -1275,8 +1277,8 @@ jobs:
     # SELF_HOSTED_PARITY=true: no repository runner advertises that label now, so the job would wait a day and fail
     # (#21695). A run-parity or frame-identity label queues it on purpose, as run-parity.yml does for a fork.
     if: >-
-      needs.parity-scope.outputs.run == 'true' &&
-      (vars.SELF_HOSTED_PARITY == 'true' || needs.parity-scope.outputs.explicit == 'true')
+      github.repository == 'horizon-rust/horizon' &&
+      (needs.parity-scope.outputs.run == 'true' && (vars.SELF_HOSTED_PARITY == 'true' || needs.parity-scope.outputs.explicit == 'true'))
     uses: ./.github/workflows/parity.yml
     with:
       base: ${{ github.event.pull_request.base.sha }}
@@ -1286,7 +1288,7 @@ jobs:
   # JFR analysis uses JDK-generated fixture recordings on the self-hosted Linux runner.
   # Start a manual checks dispatch with: gh workflow run checks --ref <branch> -f jfr=true.
   jfr-analysis:
-    if: github.event_name == 'workflow_dispatch' && inputs.jfr
+    if: github.repository == 'horizon-rust/horizon' && (github.event_name == 'workflow_dispatch' && inputs.jfr)
     runs-on: [self-hosted, linux, horizon-game]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

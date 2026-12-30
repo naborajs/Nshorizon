@@ -447,7 +447,7 @@ impl Launcher {
                 .child(
                     shell::text(theme::night::TITLE, shell::c(n.ink))
                         .font_family(theme::DISPLAY_FONT)
-                        .child(tr("Horizon Launcher")),
+                        .child(tr("Nshorizon Launcher")),
                 )
         });
         crate::pad_nav::viewport_scope(

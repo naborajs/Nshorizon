@@ -80,6 +80,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pick:
+    if: github.repository == 'horizon-rust/horizon'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -148,7 +149,7 @@ jobs:
 
   build:
     needs: pick
-    if: needs.pick.outputs.build == 'true'
+    if: github.repository == 'horizon-rust/horizon' && (needs.pick.outputs.build == 'true')
     uses: ./.github/workflows/game-build.yml
     with:
       ref: ${{ needs.pick.outputs.sha }}
@@ -163,7 +164,7 @@ jobs:
 
   sdk:
     needs: pick
-    if: needs.pick.outputs.build == 'true'
+    if: github.repository == 'horizon-rust/horizon' && (needs.pick.outputs.build == 'true')
     uses: ./.github/workflows/prebuilt-game-build.yml
     with:
       commit: ${{ needs.pick.outputs.sha }}
@@ -174,7 +175,7 @@ jobs:
   # again and passes, "Re-run failed jobs" here publishes these builds. sdk-publish asks once more by itself.
   parity:
     needs: pick
-    if: needs.pick.outputs.build == 'true'
+    if: github.repository == 'horizon-rust/horizon' && (needs.pick.outputs.build == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -195,7 +196,7 @@ jobs:
 
   sdk-publish:
     needs: [pick, parity, build, sdk]
-    if: needs.sdk.outputs.needed == 'true'
+    if: github.repository == 'horizon-rust/horizon' && (needs.sdk.outputs.needed == 'true')
     permissions:
       contents: write
       actions: read
@@ -213,8 +214,8 @@ jobs:
   sdk-index:
     needs: [pick, parity, sdk, sdk-publish]
     if: >-
-      always() && needs.pick.outputs.build == 'true' && needs.sdk.result == 'success' && needs.parity.result == 'success' &&
-      (needs.sdk-publish.result == 'success' || needs.sdk-publish.result == 'skipped')
+      github.repository == 'horizon-rust/horizon' &&
+      (always() && needs.pick.outputs.build == 'true' && needs.sdk.result == 'success' && needs.parity.result == 'success' && (needs.sdk-publish.result == 'success' || needs.sdk-publish.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -248,6 +249,7 @@ jobs:
           retention-days: 3
 
   sign:
+    if: github.repository == 'horizon-rust/horizon'
     needs: [pick, parity, build, sdk-index]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -337,7 +339,7 @@ jobs:
     name: Save previous Nightly index
     needs: pick
     # A rerun must never replace the original baseline after publication.
-    if: github.run_attempt == '1' && needs.pick.outputs.build == 'true' && needs.pick.outputs.dry_run != 'true'
+    if: github.repository == 'horizon-rust/horizon' && (github.run_attempt == '1' && needs.pick.outputs.build == 'true' && needs.pick.outputs.dry_run != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
@@ -371,8 +373,8 @@ jobs:
     name: Wait for the signed Nightly and SDK
     needs: [pick, publish, mod-baseline]
     if: >-
-      !cancelled() && needs.publish.result == 'success' && needs.pick.outputs.dry_run != 'true' &&
-      needs.mod-baseline.outputs.artifact != ''
+      github.repository == 'horizon-rust/horizon' &&
+      (!cancelled() && needs.publish.result == 'success' && needs.pick.outputs.dry_run != 'true' && needs.mod-baseline.outputs.artifact != '')
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 70
     continue-on-error: true
@@ -404,8 +406,8 @@ jobs:
     name: Published native mod compatibility (advisory)
     needs: [pick, sdk-index, sign, mod-baseline, mod-list]
     if: >-
-      !cancelled() && needs.pick.result == 'success' && needs.sdk-index.result == 'success' && needs.sign.result == 'success' &&
-      (needs.pick.outputs.dry_run == 'true' || needs.mod-list.outputs.ready == 'true')
+      github.repository == 'horizon-rust/horizon' &&
+      (!cancelled() && needs.pick.result == 'success' && needs.sdk-index.result == 'success' && needs.sign.result == 'success' && (needs.pick.outputs.dry_run == 'true' || needs.mod-list.outputs.ready == 'true'))
     permissions:
       contents: read
     uses: ./.github/workflows/nightly-mod-compat.yml
@@ -419,8 +421,8 @@ jobs:
     # Wait for the snapshot attempt so it can read the previous tag. Neither
     # its outcome nor the advisory build results affect publication.
     if: >-
-      !cancelled() && needs.pick.result == 'success' && needs.build.result == 'success' &&
-      needs.sdk-index.result == 'success' && needs.sign.result == 'success'
+      github.repository == 'horizon-rust/horizon' &&
+      (!cancelled() && needs.pick.result == 'success' && needs.build.result == 'success' && needs.sdk-index.result == 'success' && needs.sign.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -548,7 +550,7 @@ jobs:
   answer:
     # Tells the thread that asked for this build how it ended. A conflict `pick` already explained there.
     needs: [pick, parity, build, sdk, sdk-publish, sdk-index, sign, publish]
-    if: always() && inputs.issue != '' && needs.pick.result == 'success'
+    if: github.repository == 'horizon-rust/horizon' && (always() && inputs.issue != '' && needs.pick.result == 'success')
     # One comment, no checkout and no secret: one of our small runners (label horizon-light, docs/ci-runners.md).
     runs-on: ${{ vars.SELF_HOSTED_CI != 'off' && fromJSON('["self-hosted", "linux", "horizon-light"]') || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 5
@@ -584,7 +586,7 @@ jobs:
     # exact name, which `pick` reports right after pushing it, and only if it carries this run's id. Never in a real
     # run, and never a pattern.
     needs: [pick, parity, build, sdk, sdk-publish, sdk-index, sign, mod-baseline, mod-list, mod-compatibility, publish, answer]
-    if: always() && needs.pick.outputs.dry_run == 'true' && needs.pick.outputs.pushed != ''
+    if: github.repository == 'horizon-rust/horizon' && (always() && needs.pick.outputs.dry_run == 'true' && needs.pick.outputs.pushed != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

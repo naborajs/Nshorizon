@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.repository == 'horizon-rust/horizon'
     # One of our small runners (label horizon-light, docs/ci-runners.md): main's script, Mojang's public manifest.
     runs-on: ${{ vars.SELF_HOSTED_CI != 'off' && fromJSON('["self-hosted", "linux", "horizon-light"]') || 'blacksmith-2vcpu-ubuntu-2404' }}
     timeout-minutes: 10

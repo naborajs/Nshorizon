@@ -1,0 +1,203 @@
+name: Nshorizon Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v1.1.0)
+        type: string
+        required: true
+        default: v1.1.0
+      version:
+        description: Semver version without leading v (e.g. 1.1.0)
+        type: string
+        required: true
+        default: 1.1.0
+      title:
+        description: Release title
+        type: string
+        required: false
+        default: "Nshorizon v1.1.0 — Minecraft 26.4.1 (Pure Rust/wgpu) & NSGO Auth"
+
+permissions:
+  contents: read
+
+jobs:
+  launcher-windows:
+    name: Build Windows x64 Launcher
+    if: github.repository == 'naborajs/Nshorizon'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      HORIZON_LAUNCHER_VERSION: ${{ inputs.version }}
+      HORIZON_LAUNCHER_TAG: ${{ inputs.tag }}
+      HORIZON_TELEMETRY_URL: "off"
+    defaults:
+      run:
+        shell: bash
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        run: echo "version=$(cat ../tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+          key: nshorizon-launcher-win
+      - name: Build release launcher
+        run: cargo build --release --locked
+      - name: Verify launcher version
+        run: |
+          out=$(target/release/horizon-launcher.exe --version | tr -d '\r')
+          echo "Built: $out"
+          [[ "$out" == "horizon-launcher $HORIZON_LAUNCHER_VERSION" ]]
+      - name: Package launcher assets
+        run: |
+          rm -rf ../out-launcher stage && mkdir -p ../out-launcher stage
+          cp target/release/horizon-launcher.exe ../out-launcher/nshorizon-launcher-setup.exe
+          cp target/release/horizon-launcher.exe stage/horizon-launcher.exe
+          (cd stage && 7z a -tzip ../out-launcher/nshorizon-launcher-windows-x64.zip horizon-launcher.exe > /dev/null)
+          ls -lh ../out-launcher
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-windows
+          path: out-launcher/*
+          if-no-files-found: error
+          retention-days: 3
+
+  game-windows:
+    name: Build Windows x64 Game Client
+    if: github.repository == 'naborajs/Nshorizon'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      HORIZON_VERSION: ${{ inputs.version }}
+      HORIZON_TELEMETRY_URL: "off"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - id: rust
+        run: echo "version=$(cat tools/ci/rust-version)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: nshorizon-game-win
+      - name: Build official game and companion tools
+        run: |
+          cargo build --release --locked \
+            -p horizon-official --bin horizon-official \
+            -p horizon-client-lib --bin horizon-ctl \
+            -p horizon-prepare --bin horizon-prepare \
+            -p horizon-server --bin horizon-server
+      - name: Assemble and verify horizon-windows-x64.zip
+        run: |
+          set -euo pipefail
+          rm -rf out-game stage-game && mkdir -p out-game stage-game/horizon-windows-x64
+          dir=stage-game/horizon-windows-x64
+          cp target/release/horizon-official.exe "$dir/horizon-client.exe"
+          cp target/release/horizon-ctl.exe "$dir/horizon-ctl.exe"
+          cp target/release/horizon-prepare.exe "$dir/horizon-prepare.exe"
+          cp target/release/horizon-server.exe "$dir/horizon-server.exe"
+          cp packaging/PLAY.txt "$dir/PLAY.txt"
+          cp LICENSE "$dir/LICENSE"
+          cp -r LICENSES "$dir/LICENSES"
+          python tools/ci/fetch_dxc.py "$dir"
+          "$dir/horizon-client.exe" --help | grep -q -- '--resources'
+          "$dir/horizon-ctl.exe" --help > /dev/null
+          "$dir/horizon-prepare.exe" --version
+          "$dir/horizon-server.exe" --version
+          (cd stage-game && 7z a -tzip ../out-game/horizon-windows-x64.zip horizon-windows-x64 > /dev/null)
+          ls -lh out-game
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-windows
+          path: out-game/*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish GitHub Release
+    if: github.repository == 'naborajs/Nshorizon'
+    needs: [launcher-windows, game-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: launcher-windows
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: game-windows
+          path: release-assets
+      - name: Generate SHA256SUMS.txt and INSTALL_GUIDE.txt
+        run: |
+          set -euo pipefail
+          cd release-assets
+          cat > INSTALL_GUIDE.txt <<'EOF'
+          Nshorizon Quick Start (Windows x64)
+          ===================================
+
+          1. Run nshorizon-launcher-setup.exe (recommended, no admin needed)
+             OR extract nshorizon-launcher-windows-x64.zip and run horizon-launcher.exe.
+          2. Sign in with your NSGO account (https://go.naborajs.me) via the browser.
+          3. Open the Versions tab and click Install on the latest release.
+             The launcher downloads horizon-windows-x64.zip and verifies SHA256SUMS.txt automatically.
+          4. Click Play!
+
+          Note: No Visual C++ Redistributable is required (static CRT build).
+          Source & Releases: https://github.com/naborajs/Nshorizon/releases
+          EOF
+          sha256sum \
+            nshorizon-launcher-setup.exe \
+            nshorizon-launcher-windows-x64.zip \
+            horizon-windows-x64.zip \
+            INSTALL_GUIDE.txt > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          set -euo pipefail
+          NOTES_FILE="docs/releases/${TAG}.md"
+          if [ ! -f "$NOTES_FILE" ]; then
+            NOTES_FILE="release-assets/INSTALL_GUIDE.txt"
+          fi
+          # Append live checksums block to a temp release notes file
+          cp "$NOTES_FILE" /tmp/release-notes.md
+          {
+            echo ""
+            echo "### SHA-256 Checksums"
+            echo ""
+            echo '```text'
+            cat release-assets/SHA256SUMS.txt
+            echo '```'
+          } >> /tmp/release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file /tmp/release-notes.md --latest
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "$TITLE" \
+              --notes-file /tmp/release-notes.md \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi

@@ -19,6 +19,7 @@ permissions:
   contents: read
 jobs:
   plan:
+    if: github.repository == 'horizon-rust/horizon'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     outputs:

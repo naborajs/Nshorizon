@@ -3247,6 +3247,7 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "trash",
  "ureq",
+ "url",
  "webpki-roots 1.0.12",
  "wgpu",
  "windows 0.62.2",

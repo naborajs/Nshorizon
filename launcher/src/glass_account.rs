@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::glass_ui::{self as ui, white, Tone};
-use horizon_theme::glass::{ink, radius};
+use horizon_theme::glass::{fill, ink, radius};
 
 impl Launcher {
     pub(super) fn glass_account(&mut self, cx: &mut Context<Self>) -> Div {
@@ -48,12 +48,13 @@ impl Launcher {
                     {
                         (Tone::Off, tr(status.label()))
                     }
+                    _ if a.is_nsgo() => (Tone::Live, tr("NSGO account · online servers too")),
                     _ => (Tone::Live, tr("Microsoft account · online servers too")),
                 },
             ),
             None => (
                 None,
-                tr("Sign in with Microsoft").to_string(),
+                tr("Sign in with Microsoft or NSGO").to_string(),
                 (Tone::Off, tr(account::NEEDS_OWNER)),
             ),
         };
@@ -110,62 +111,84 @@ impl Launcher {
         } else {
             (div(), 0)
         };
-        let (title, detail, action) = self.sign_in_parts(cx);
+        let (_title, detail, _action) = self.sign_in_parts(cx);
         let configured = account::client_id().is_some();
-        let idle = self.sign_in_state.is_none()
+        let _idle = self.sign_in_state.is_none()
             || matches!(self.sign_in_state, Some(SignInState::Done(_)));
         let first = !has_accounts && self.sign_in_target.is_none();
         let heading = if first {
-            tr("Play online with your Microsoft account").to_string()
+            tr("Play online with your NSGO account").to_string()
+        } else if self.sign_in_target.is_some() {
+            tr("Re-authenticate account").to_string()
         } else {
-            title
+            tr("Connect another account").to_string()
         };
-        let note: AnyElement = if first && configured && self.sign_in_state.is_none() {
+        let note: AnyElement = if self.sign_in_state.is_none() {
             div()
-                .child(tr(
-                    "Sign in with the account that owns Minecraft: Java Edition. Your name and \
-                     skin come along to online servers, like in other launchers.",
-                ))
+                .child(tr(if first {
+                    "Sign in with your NSGO account to play online with your custom Minecraft \
+                     username, skin, and identity."
+                } else {
+                    "Sign in with another NSGO account to switch players or manage multiple accounts."
+                }))
                 .into_any_element()
         } else {
             detail.into_any_element()
         };
-        // Adding an account is the mockup's white button; signing one in again, the code,
-        // the waiting and a needed restart keep their own buttons.
-        let adds = idle && self.sign_in_target.is_none() && !self.sign_in_needs_restart();
-        let button: Option<AnyElement> = if configured && adds {
-            Some(
-                keyboard(
+        // Secondary / Alternative: Microsoft sign-in
+        let ms_button = configured.then(|| {
+            div()
+                .mt(px(20.))
+                .pt(px(16.))
+                .border_t_1()
+                .border_color(white(0.08))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(
                     div()
-                        .id("glass-sign-in")
                         .flex()
                         .items_center()
-                        .justify_center()
-                        .gap(px(10.))
-                        .h(px(48.))
-                        .w_full()
-                        .mt(px(24.))
-                        .rounded(px(radius::ROW))
-                        .bg(gpui::white())
-                        .cursor_pointer()
-                        .hover(|s| s.opacity(0.9))
-                        .font_family(horizon_theme::glass::FONT)
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(gpui::rgb(0x100a1f))
-                        .child(microsoft::logo(18.))
-                        .child(tr("Sign in with Microsoft")),
-                    &t,
+                        .gap(px(8.))
+                        .child(microsoft::logo(16.))
+                        .child(
+                            ui::text(14., FontWeight::SEMIBOLD, ink::FULL)
+                                .child(tr("Microsoft account")),
+                        ),
                 )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.start_sign_in();
-                    cx.notify();
-                }))
-                .into_any_element(),
-            )
-        } else {
-            action.map(|a| div().mt(px(20.)).child(a).into_any_element())
-        };
+                .child(
+                    ui::text(12., FontWeight::NORMAL, 0.5)
+                        .child(tr("Optionally connect a Microsoft account for official vanilla servers.")),
+                )
+                .child(
+                    keyboard(
+                        div()
+                            .id("glass-ms-sign-in")
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(10.))
+                            .h(px(40.))
+                            .w_full()
+                            .mt(px(4.))
+                            .rounded(px(radius::ROW))
+                            .bg(white(fill::BUTTON))
+                            .hover(|s| s.bg(white(fill::BUTTON_HOVER)))
+                            .cursor_pointer()
+                            .font_family(horizon_theme::glass::FONT)
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(white(ink::FULL))
+                            .child(microsoft::logo(16.))
+                            .child(tr("Sign in with Microsoft")),
+                        &t,
+                    )
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.start_sign_in();
+                        cx.notify();
+                    })),
+                )
+        });
         div()
             .flex()
             .flex_col()
@@ -175,7 +198,7 @@ impl Launcher {
             .when(has_accounts, |d| {
                 d.child(rows.mx(px(-16.)).mt(px(-16.)).mb(px(16.)))
             })
-            .child(microsoft::logo(36.))
+            .child(nsgo_brand::logo(36.))
             .child(
                 div()
                     .mt(px(20.))
@@ -192,17 +215,7 @@ impl Launcher {
                     .line_height(px(21.7))
                     .child(note),
             )
-            .children(button)
-            .when(configured, |d| {
-                d.child(
-                    ui::text(12., FontWeight::NORMAL, 0.45)
-                        .mt(px(12.))
-                        .line_height(px(18.))
-                        .child(tr(
-                            "Microsoft's own page opens in your browser. Horizon never sees your \
-                             password.",
-                        )),
-                )
-            })
+            .child(div().mt(px(16.)).child(self.nsgo_form(cx)))
+            .children(ms_button)
     }
 }

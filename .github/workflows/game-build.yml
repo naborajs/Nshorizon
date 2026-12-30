@@ -48,6 +48,7 @@ permissions:
   contents: read
 jobs:
   wasm-std:
+    if: github.repository == 'horizon-rust/horizon'
     # One shared std member, built without credentials or shared caches. Its symbol names don't depend on the host
     # (cargo-horizon-mod gives std crates a host-free disambiguator; wasm-std-hosts.yml checks Windows against Linux).
     runs-on: blacksmith-16vcpu-ubuntu-2204
@@ -80,6 +81,7 @@ jobs:
   # dry-run/* branch holds (only people with push rights create those: nightly.py's off-main dry run). Without the
   # secrets, or for any other commit, it fails and nothing is built: no exporters and no smoke test, no Nightly.
   plan:
+    if: github.repository == 'horizon-rust/horizon'
     name: vanilla data plan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -158,6 +160,7 @@ jobs:
   # The preparer (horizon-prepare), built from `ref` with no secret, no data and no cache, as parity-fuzz builds
   # it: the data jobs run this program and build nothing, so no build script runs beside the maintainers' files.
   preparer:
+    if: github.repository == 'horizon-rust/horizon'
     name: preparer (no secret, no data)
     needs: plan
     runs-on: ubuntu-24.04
@@ -190,6 +193,7 @@ jobs:
   # before the step with a secret the runner has only pinned actions' work (the JDK) and no file of `ref`, of
   # another job or of a cache. Only our classes and their manifest leave this runner.
   exporters:
+    if: github.repository == 'horizon-rust/horizon'
     needs: [plan, preparer]
     runs-on: ubuntu-24.04
     # Four full preparations (two isolated, two batched) besides the compile: 252 s on 4 cores (Detroit, 2026-12-10).
@@ -313,6 +317,7 @@ jobs:
           retention-days: 3
 
   polytone-windows:
+    if: github.repository == 'horizon-rust/horizon'
     # The Polytone path regressions (#18051): resource paths joined with `\` list nothing on Windows. A job of its own
     # beside `build windows`, not a step in it, so the Windows archive doesn't wait ~25 min for a test binary. It
     # builds that binary the same way: the Windows x64 runner, toolchain, RUSTFLAGS and release profile (codegen
@@ -348,6 +353,7 @@ jobs:
           cargo test --release --locked -p horizon-client-render --lib particles::polytone::tests::
 
   build:
+    if: github.repository == 'horizon-rust/horizon'
     needs: [exporters, wasm-std]
     name: build ${{ matrix.name }}
     # Windows ARM64 and musl are new: a failure never holds the other platforms' release (the signing job
@@ -699,6 +705,7 @@ jobs:
   # Smoke needs the glibc archive only. Keep the same steps and artifact names as the other builds.
   # The caller still waits for this whole workflow, including every platform and the smoke report.
   linux:
+    if: github.repository == 'horizon-rust/horizon'
     needs: [exporters, wasm-std]
     name: build ${{ matrix.name }}
     strategy:
@@ -731,6 +738,7 @@ jobs:
   # their own, and the data's secret steps run on Linux only.
   # On 4 cores the world took 105 s to draw 1500 frames (Detroit, 2026-12-10); game_smoke.sh allows 600.
   smoke:
+    if: github.repository == 'horizon-rust/horizon'
     needs: [plan, linux]
     runs-on: ubuntu-24.04
     timeout-minutes: 45

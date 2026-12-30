@@ -53,6 +53,7 @@ jobs:
   # a fork's pull request naming its branch main, cannot hold parity back. Anything it cannot read or parse skips
   # the run, never runs one.
   spacing:
+    if: github.repository == 'horizon-rust/horizon'
     name: hosted parity spacing
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
@@ -143,7 +144,7 @@ jobs:
   plan:
     name: hosted parity plan
     needs: spacing
-    if: needs.spacing.outputs.go == 'true'
+    if: github.repository == 'horizon-rust/horizon' && (needs.spacing.outputs.go == 'true')
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     outputs:
@@ -349,7 +350,7 @@ jobs:
   run:
     name: hosted parity ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.group }})
     needs: plan
-    if: needs.plan.outputs.data == 'true' && needs.plan.outputs.shards != '0'
+    if: github.repository == 'horizon-rust/horizon' && (needs.plan.outputs.data == 'true' && needs.plan.outputs.shards != '0')
     runs-on: blacksmith-16vcpu-ubuntu-2404
     # 30-45 min; a cold build 25-40 of it. The rerun of a full run's failures adds a few, its own limit at most.
     timeout-minutes: 135
@@ -877,7 +878,7 @@ jobs:
   result:
     name: hosted parity verdict
     needs: [spacing, plan, run]
-    if: always()
+    if: github.repository == 'horizon-rust/horizon' && (always())
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
