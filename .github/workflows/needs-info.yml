@@ -13,6 +13,7 @@ permissions:
   contents: read
 jobs:
   close:
+    if: github.repository == 'horizon-rust/horizon'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     permissions:

@@ -1,25 +1,21 @@
+<h1 align="center">Nshorizon</h1>
+
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/title-dark.png">
-    <img src="docs/media/readme/title-light.png" alt="Horizon" width="320">
-  </picture>
+  <b>Minecraft 26.4.1, rewritten from scratch in Rust (wgpu) — powered by <a href="https://go.naborajs.me">NSGO Auth</a>.</b><br>
+  A fork of <a href="https://github.com/horizon-rust/horizon">Horizon</a> with native NSGO OAuth 2.1 + PKCE sign-in, Yggdrasil custom skins/capes, and optional Microsoft account support.
 </p>
 
 <p align="center">
-  <b>Minecraft 26.4.1, rewritten from scratch in Rust.</b><br>
-  Play on existing worlds and servers.
+  <a href="https://github.com/naborajs/Nshorizon/releases"><img src="docs/media/readme/download-button.png" alt="Download the Nshorizon launcher for Windows, macOS and Linux" width="400"></a><br>
+  <sub>Download Nshorizon from this repository's <a href="https://github.com/naborajs/Nshorizon/releases">Releases</a>. No proprietary Mojang files are shipped.</sub>
 </p>
 
 <p align="center">
-  <a href="https://playhorizon.dev/download"><img src="docs/media/readme/download-button.png" alt="Download the Horizon launcher for Windows, macOS and Linux" width="400"></a><br>
-  <sub>You need your own copy of Minecraft: Java Edition. Download Horizon only from playhorizon.dev or this repository's <a href="https://github.com/horizon-rust/horizon/releases">Releases</a>. Other sources are not Horizon. See <a href="docs/security.md#official-download-sources">official download sources</a>.</sub>
-</p>
-
-<p align="center">
+  <a href="https://github.com/naborajs/Nshorizon/releases"><b>Releases</b></a> ·
+  <a href="https://go.naborajs.me"><b>NSGO Auth</b></a> ·
   <a href="https://playhorizon.dev/docs/install"><b>Install guide</b></a> ·
   <a href="https://playhorizon.dev/docs/"><b>Docs</b></a> ·
-  <a href="https://playhorizon.dev/mods"><b>Mods</b></a> ·
-  <a href="#official-smp"><b>SMP</b></a> ·
+  <a href="https://github.com/naborajs/Nshorizon/issues"><b>Issues</b></a> ·
   <a href="https://discord.gg/playhorizon"><b>Discord</b></a>
 </p>
 
@@ -52,7 +48,8 @@
 
 <h2 align="center">What you need</h2>
 
-- **Your own copy of Minecraft: Java Edition.** Horizon ships no Minecraft files. Sign in with a Microsoft account that owns Java Edition. The launcher can reuse a 26.4.1 installation or download the files it needs from Mojang.
+- **NSGO Auth & Identity:** Sign in via OAuth 2.1 + S256 PKCE through [NSGO](https://go.naborajs.me) with automatic Yggdrasil sessionserver integration for custom usernames, skins, and capes (hosted via `api.naborajs.me` and `go.naborajs.me`). Microsoft account sign-in remains optionally available.
+- **No proprietary files shipped:** Nshorizon ships no Minecraft game jars or assets. The launcher can reuse a 26.4.1 installation or download required files for your account.
 - **Windows, macOS or Linux:** Windows on x64 or ARM64, macOS 12 or later, Linux on x86-64.
 
 <h2 align="center">Made by the Horizon Team</h2>

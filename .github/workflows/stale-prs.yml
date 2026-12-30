@@ -19,6 +19,7 @@ permissions:
   contents: read
 jobs:
   sweep:
+    if: github.repository == 'horizon-rust/horizon'
     concurrency:
       group: stale-prs
       cancel-in-progress: false
@@ -50,7 +51,7 @@ jobs:
     # branch names reach the shell as data only. GitHub's runner: `actions: write` can start workflows
     # (docs/ci-runners.md "What stays on GitHub, and why").
     needs: sweep
-    if: always() && needs.sweep.outputs.closed != '' && needs.sweep.outputs.closed != '[]'
+    if: always() && github.repository == 'horizon-rust/horizon' && needs.sweep.outputs.closed != '' && needs.sweep.outputs.closed != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -16,7 +16,7 @@ jobs:
   label:
     # Edits that change neither the description nor the title (the kind and areas they state) change nothing: skip
     # them before a runner starts.
-    if: github.event.action != 'edited' || github.event.changes.body != null || github.event.changes.title != null
+    if: github.repository == 'horizon-rust/horizon' && (github.event.action != 'edited' || github.event.changes.body != null || github.event.changes.title != null)
     # The runs that set the size label (all but edits) go one at a time per pull request, so two quick pushes can't each
     # leave their own; a waiting one gives way to a newer one. Edits never wait or give way: each carries the change
     # the kind swap reads.

@@ -25,8 +25,7 @@ jobs:
   parity-main:
     # This job only runs on main. The runner's private workspace contains Mojang files and is never used by PR parity.
     if: >-
-      github.repository == 'horizon-rust/horizon' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      github.repository == 'horizon-rust/horizon' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, linux, horizon-parity-main]
     # A batch reruns up to ~670 harnesses: 89-234 min in the nine runs logged up to 2026-11-20 (then with the merge
     # search), the longest on a loaded Mac (an 85 min probe prebuild). After the oracle shim's key changes, its

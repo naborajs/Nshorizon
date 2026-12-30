@@ -16,8 +16,8 @@ pub mod prepare_job;
 mod prepare_store;
 use prepare_store::{prepare_minecraft_dir, OwnerDownload, PrepareMinecraft};
 
-/// Authority for game, launcher and native SDK release reads.
-pub const REPO: &str = "horizon-rust/horizon";
+/// Authority for game, launcher and native SDK release reads on this fork.
+pub const REPO: &str = "naborajs/Nshorizon";
 
 /// Where a crash is reported.
 pub fn issues_url() -> String {
@@ -68,6 +68,7 @@ pub struct Release {
 }
 
 pub mod api_fallback;
+mod fork_releases;
 mod look_settings;
 mod play_log;
 mod play_step_log;
@@ -178,8 +179,8 @@ fn architecture_for_platform(architecture: &str) -> Option<GameArchitecture> {
 
 fn architecture_for_asset(asset: &str) -> Option<GameArchitecture> {
     match asset.rsplit('/').next()? {
-        "horizon-windows-x64.zip" => Some(GameArchitecture::X64),
-        "horizon-windows-arm64.zip" => Some(GameArchitecture::Arm64),
+        "horizon-windows-x64.zip" | "nshorizon-windows-x64.zip" => Some(GameArchitecture::X64),
+        "horizon-windows-arm64.zip" | "nshorizon-windows-arm64.zip" => Some(GameArchitecture::Arm64),
         _ => None,
     }
 }
@@ -580,16 +581,24 @@ pub(crate) fn rate_limited(code: u16, header: impl Fn(&str) -> Option<String>) -
                 || header("retry-after").is_some()))
 }
 
-/// A Horizon game tag: `v` then a digit (`v2026.10.13`). Launcher tags never match.
+/// A Horizon game tag: `v` then a digit (`v2026.10.13`) or semver tag (`1.0.0`). Launcher tags never match.
 pub fn is_game_tag(tag: &str) -> bool {
-    tag.strip_prefix('v')
-        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    let tag = tag.strip_prefix('v').unwrap_or(tag);
+    tag.starts_with(|c: char| c.is_ascii_digit())
 }
 
 /// The launcher version in a `launcher@X.Y.Z` (or `launcher-vX.Y.Z`) tag, or None for any other tag.
 pub fn launcher_version(tag: &str) -> Option<&str> {
     tag.strip_prefix(LAUNCHER_TAG_PREFIX)
         .or_else(|| tag.strip_prefix(OLD_LAUNCHER_TAG_PREFIX))
+        .or_else(|| tag.strip_prefix('v'))
+        .or_else(|| {
+            if tag.starts_with(|c: char| c.is_ascii_digit()) {
+                Some(tag)
+            } else {
+                None
+            }
+        })
         .filter(|v| v.starts_with(|c: char| c.is_ascii_digit()))
 }
 
@@ -801,6 +810,9 @@ fn is_launcher_tag(tag: &str) -> bool {
 /// The newest Nightly with a build for this platform is current. Launcher, SDK and tool tags
 /// are left out.
 pub fn releases() -> Result<Vec<Release>, String> {
+    if fork_releases::active() {
+        return fork_releases::game_releases(false).map(|(r, _)| r);
+    }
     Ok(game_releases(release_list()?.releases()?))
 }
 
@@ -1388,6 +1400,15 @@ fn install_release(release: &Release, progress: impl Fn(f32)) -> Result<(), Stri
         )
         .to_string()
     };
+    if fork_releases::active() {
+        let pinned = fork_releases::pinned_game_asset(tag, asset, fallback)?;
+        return install_as(
+            tag,
+            &pinned,
+            selected_game_architecture(&settings),
+            progress,
+        );
+    }
     let snapshot = crate::dist::snapshot()?;
     let (listed, releases) = (
         release.nightly.as_deref().unwrap_or(tag),
@@ -2678,18 +2699,19 @@ fn download_for_owner(
     log: &dyn Fn(String),
 ) -> OwnerDownload {
     let mut accounts = account::Accounts::load();
-    // Any account that owns the game may download it, not only the one that plays; a kept
-    // trusted answer lets Play start but does not authorize a download, so ask afresh.
-    let pass = account::launch_fresh(
+    // An authenticated account (Microsoft owner or NSGO) may download game files.
+    let pass = account::launch_for_download(
         &account::Endpoints::live(),
         account::client_id().as_deref(),
         account::store(),
         &mut accounts,
     );
     if let Err(e) = accounts.save_renewed() {
-        log(format!("Horizon: the accounts are not saved: {e}"));
+        log(format!("Nshorizon: the accounts are not saved: {e}"));
     }
-    let verified = matches!(pass, Ok(account::Launch { owner: Some(_), .. }));
+    let verified = pass
+        .as_ref()
+        .is_ok_and(|p| p.download_name().is_some());
     let signed_in = !accounts.accounts.is_empty();
     match download_for(pins, dir, pass, signed_in, fetch, cancel, log) {
         Ok(()) => OwnerDownload::Ok,
@@ -2789,7 +2811,12 @@ pub fn java_game(
     }
     let version =
         crate::java_launch::resolve(crate::java_launch::read(&file(&start)?)?, &minecraft)?;
-    let jvm_args = split_args(&game.jvm_args);
+    let mut jvm_args = split_args(&game.jvm_args);
+    if player.nsgo {
+        jvm_args.push(account::nsgo::agent::java_agent(
+            &data_dir().join("authlib-injector"),
+        )?);
+    }
     fs::create_dir_all(&instance.home).map_err(|e| format!("{}: {e}", instance.home.display()))?;
     crate::java_launch::command(
         &version,
@@ -2823,36 +2850,32 @@ fn download_for(
 ) -> Result<(), String> {
     let v = &pins.version;
     match pass {
-        Ok(account::Launch {
-            owner: Some((owner, _)),
-            ..
-        }) => {
-            let name = owner.name;
+        Ok(ref pass) if pass.download_name().is_some() => {
+            let name = pass.download_name().expect("download authorization");
             log(format!(
-                "{name} owns Minecraft: downloading {v} from Mojang"
+                "{name} is authorized: downloading {v} from Mojang"
             ));
             let os = match sources::Os::current() {
                 sources::Os::Linux => "linux",
                 sources::Os::MacOs => "osx",
                 sources::Os::Windows => "windows",
             };
-             mojang::download_http(pins, dir, os, mojang::JOBS, fetch, cancel, log).map_err(|e| {
-                 format!("\n  • Horizon tried to download {v} from Mojang for {name}, but: {e}")
-             })
+            mojang::download_http(pins, dir, os, mojang::JOBS, fetch, cancel, log).map_err(|e| {
+                format!("\n  • Nshorizon tried to download {v} from Mojang for {name}, but: {e}")
+            })
         }
         // An owner by its last answer, who can't be asked now.
         Ok(pass) => Err(format!(
-            "\n  • Downloading {v} from Mojang needs your Microsoft account, which could not be \
+            "\n  • Downloading {v} from Mojang needs your account, which could not be \
              checked: {}",
             pass.offline.unwrap_or_default()
         )),
         Err(_) if signed_in => Err(
-            "\n  • No signed-in account owns Minecraft: Java Edition, so Horizon can't download it."
+            "\n  • No signed-in account is authorized to download Minecraft: Java Edition."
                 .into(),
         ),
         Err(_) => Err(crate::i18n::trf(
-            "\n  • Sign in with a Microsoft account that owns Minecraft: Java Edition to download \
-             {version} from Mojang.",
+            "\n  • Sign in with your NSGO or Microsoft account to download {version} from Mojang.",
             &[("version", v)],
         )),
     }
@@ -4537,6 +4560,23 @@ pub fn releases_and_updates(
     fresh: bool,
     on_releases: impl FnOnce(Result<(Vec<Release>, Links), String>),
 ) -> Result<Updates, String> {
+    if fork_releases::active() {
+        let (releases, links) = match fork_releases::game_releases(fresh) {
+            Ok(found) => found,
+            Err(e) => {
+                on_releases(Err(e.clone()));
+                return Err(e);
+            }
+        };
+        let installed_versions = installed();
+        let horizon = horizon_update(&releases, &installed_versions)
+            .or_else(|| architecture_update(&releases, &installed_versions));
+        on_releases(Ok((releases, links)));
+        return Ok(Updates {
+            horizon,
+            launcher: None,
+        });
+    }
     releases_and_updates_with(
         || release_list_with(fresh),
         installed,

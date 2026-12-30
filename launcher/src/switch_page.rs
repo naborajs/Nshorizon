@@ -27,6 +27,8 @@ pub(super) fn account_menu_rows(
                 name: a.name.clone(),
                 subtitle: if needs_sign_in {
                     tr("Sign in again")
+                } else if a.is_nsgo() {
+                    tr("NSGO")
                 } else {
                     tr("Microsoft")
                 },
@@ -48,8 +50,9 @@ impl Launcher {
     /// The chip's two lines: the name that plays, and how.
     pub(super) fn who_plays(&self) -> (String, &'static str) {
         match self.accounts.selected() {
+            Some(a) if a.is_nsgo() => (a.name.clone(), tr("NSGO account")),
             Some(a) => (a.name.clone(), tr("Microsoft account")),
-            None => (String::new(), tr("Sign in with Microsoft")),
+            None => (String::new(), tr("Sign in to play")),
         }
     }
 
@@ -61,6 +64,7 @@ impl Launcher {
         let done = accounts.play_as(uuid).and_then(|()| accounts.save());
         match done {
             Ok(()) => {
+                self.owner = Some(accounts.can_play(account::store()));
                 self.replace_accounts(accounts);
                 // The shared Show my cosmetics switch is the new player's from here on, so
                 // pressing Play cannot send the last player's wish for them.

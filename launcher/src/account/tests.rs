@@ -367,6 +367,7 @@ fn notch() -> Account {
 /// A signed-in account's secrets: a token good for two hours, and the last ownership answer.
 fn secrets(token: &str, owns: bool) -> Secrets {
     Secrets {
+        nsgo: false,
         refresh_token: "ms-refresh-1".into(),
         sign_in_required: false,
         minecraft_token: token.into(),
@@ -1075,6 +1076,7 @@ fn accounts_keep_secrets_in_the_store_only() {
     let mut accounts = Accounts::default();
     let account = notch();
     let secrets = Secrets {
+        nsgo: false,
         refresh_token: "r".into(),
         sign_in_required: false,
         minecraft_token: "mc-secret".into(),
@@ -1322,6 +1324,7 @@ fn session_files_are_private_and_complete() {
     let dir = std::env::temp_dir().join(format!("horizon-launcher-session-{}", std::process::id()));
     let account = notch();
     let secrets = Secrets {
+        nsgo: false,
         refresh_token: "r".into(),
         sign_in_required: false,
         minecraft_token: "mc-token".into(),
@@ -4324,6 +4327,7 @@ fn unexpired_token_returning_401_is_refreshed_and_retried() {
     });
     let account = notch();
     let secrets = Secrets {
+        nsgo: false,
         refresh_token: "ms-refresh-1".into(),
         sign_in_required: false,
         minecraft_token: "stale-token".into(),
@@ -4438,4 +4442,81 @@ mod mac_file {
         assert_eq!(session.1.minecraft_token, "new");
         remove_secrets_dir(&path);
     }
+}
+
+#[test]
+fn nsgo_account_identifies_and_unstrips_profile_uuid() {
+    let account = Account {
+        uuid: "nsgo:069a79f444e94726a5befca90e38aaf5".into(),
+        name: "NsgoPlayer".into(),
+        skin: Some(("https://go.naborajs.me/skin.png".into(), "classic".into())),
+        cape: None,
+    };
+    assert!(account.is_nsgo());
+    assert_eq!(account.profile_uuid(), "069a79f444e94726a5befca90e38aaf5");
+    assert_eq!(account.provider_label(), "NSGO account");
+
+    let store = MemoryStore::default();
+    let mut accounts = Accounts::default();
+    let secrets = Secrets {
+        nsgo: true,
+        refresh_token: "nsgo-refresh".into(),
+        sign_in_required: false,
+        minecraft_token: "nsgo-access".into(),
+        minecraft_expires_at: now() + 3600,
+        xuid: None,
+        owns: true,
+        owns_checked_at: 0,
+    };
+    accounts.add(&store, account.clone(), &secrets).unwrap();
+    assert_eq!(
+        accounts.find("nsgo:069a79f444e94726a5befca90e38aaf5"),
+        Some(&account)
+    );
+    assert_eq!(
+        accounts.find("069a79f444e94726a5befca90e38aaf5"),
+        Some(&account)
+    );
+    assert_eq!(accounts.find("NsgoPlayer"), Some(&account));
+    assert!(accounts.can_play(&store));
+    assert!(!accounts.has_owner(&store));
+}
+
+#[test]
+fn nsgo_session_file_writes_nsgo_user_type_and_profile_uuid() {
+    let dir = std::env::temp_dir().join(format!("nsgo-sess-{}", std::process::id()));
+    let account = Account {
+        uuid: "nsgo:069a79f444e94726a5befca90e38aaf5".into(),
+        name: "NsgoPlayer".into(),
+        skin: None,
+        cape: None,
+    };
+    let secrets = Secrets {
+        nsgo: true,
+        refresh_token: "r".into(),
+        sign_in_required: false,
+        minecraft_token: "tok".into(),
+        minecraft_expires_at: now() + 3600,
+        xuid: None,
+        owns: true,
+        owns_checked_at: 0,
+    };
+    let path = write_session_file(&dir, &account, &secrets).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(v["name"], "NsgoPlayer");
+    assert_eq!(v["uuid"], "069a79f444e94726a5befca90e38aaf5");
+    assert_eq!(v["access_token"], "tok");
+    assert_eq!(v["user_type"], "nsgo");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn nsgo_oauth_callback_escapes_html() {
+    let escaped = nsgo::oauth::escape_html(r#"<script>alert("x&y")</script>"#);
+    assert!(!escaped.contains('<'));
+    assert!(!escaped.contains('>'));
+    assert!(escaped.contains("&lt;script&gt;"));
+    assert!(escaped.contains("&amp;"));
+    assert!(escaped.contains("&quot;"));
 }
